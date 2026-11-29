@@ -401,7 +401,7 @@ class Doctor:
         from nextron.dns.blocklist import BlocklistLibrary
 
         blocklists = BlocklistLibrary()
-        files = blocklists.discover(list(dns.enabled_blocklists) or None)
+        files = blocklists.discover(dns.blocklist_selection)
         if files:
             active = [f for f in files if f.enabled]
             report.add(

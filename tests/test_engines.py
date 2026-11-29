@@ -181,6 +181,7 @@ async def test_openvpn_output_reaches_the_reader_and_the_log(profiles, monkeypat
 
     monkeypatch.setattr(process, "spawn_privileged", fake_spawn)
     monkeypatch.setattr(module.process, "spawn_privileged", fake_spawn)
+    monkeypatch.setattr(module.process, "which", lambda binary: binary)
 
     backend = OpenVPNBackend()
     result = await backend.connect(profiles.by_name("berlin"), timeout=10)

@@ -136,6 +136,7 @@ class ShuffleEngine:
     def peek(self, current_id: str | None = None) -> VPNProfile | None:
         """Preview the next selection without consuming it."""
         snapshot_queue = deque(self._queue)
+        snapshot_rng = self._rng.getstate()
         snapshot_state = ShuffleState(
             algorithm=self._state.algorithm,
             cycle=self._state.cycle,
@@ -146,7 +147,10 @@ class ShuffleEngine:
             return self.next(current_id)
         finally:
             self._queue = snapshot_queue
-            self._state = snapshot_state
+            self._rng.setstate(snapshot_rng)
+            self._state.cycle = snapshot_state.cycle
+            self._state.selections = snapshot_state.selections
+            self._state.history[:] = snapshot_state.history
 
     # -- algorithms --------------------------------------------------------- #
 

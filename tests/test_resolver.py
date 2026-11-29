@@ -178,7 +178,7 @@ async def test_server_reports_a_failure_when_nothing_can_bind(resolver, monkeypa
         await server.start(fallback_port=5353)
 
 
-async def test_shield_honours_a_port_changed_after_construction(context):
+async def test_shield_honours_a_port_changed_after_construction(context, monkeypatch):
     """Editing dns.listen_port in Settings must actually move the listener."""
     from nextron.dns.shield import DNSShield
     from nextron.storage import paths
@@ -188,6 +188,14 @@ async def test_shield_honours_a_port_changed_after_construction(context):
     )
     context.config.dns.manage_resolv_conf = False
     shield = DNSShield(context)
+
+    async def fake_forward(payload: bytes) -> bytes:
+        request = DNSRecord.parse(payload)
+        reply = request.reply()
+        reply.add_answer(RR(request.q.qname, QTYPE.A, rdata=A("192.0.2.1"), ttl=60))
+        return reply.pack()
+
+    monkeypatch.setattr(shield._resolver, "_forward", fake_forward)
 
     # The Shield was built while the port was still the default 53.
     free_port = _free_udp_port()
@@ -202,3 +210,34 @@ async def test_shield_honours_a_port_changed_after_construction(context):
         assert ok, detail
     finally:
         await shield.stop()
+
+
+@pytest.mark.parametrize("remove_last", [False, True], ids=["disable", "remove"])
+async def test_empty_blocklist_selection_survives_reload(context, library, remove_last):
+    from typer.testing import CliRunner
+
+    from nextron.cli import app
+    from nextron.dns.shield import DNSShield
+
+    (paths.dns_dir() / "other.txt").write_text("other.example.net\n", encoding="utf-8")
+    shield = DNSShield(context)
+    assert await shield.reload_lists() == 3
+
+    await shield.set_blocklist_enabled("ads.hosts", False)
+    assert shield.library.active_names == ("other.txt",)
+    assert not shield.library.is_blocked("ads.example.com")
+    if remove_last:
+        await shield.remove_blocklist("other.txt")
+    else:
+        await shield.set_blocklist_enabled("other.txt", False)
+    assert await shield.reload_lists() == 0
+
+    context.config_manager.load()
+    assert await DNSShield(context).reload_lists() == 0
+    result = CliRunner().invoke(app, ["dns", "list"])
+    assert result.exit_code == 0
+    assert "0 domains blocked" in result.output
+
+    await shield.set_blocklist_enabled("ads.hosts", True)
+    assert shield.library.active_names == ("ads.hosts",)
+    assert shield.library.is_blocked("ads.example.com")

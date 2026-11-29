@@ -466,6 +466,8 @@ class NextronRuntime:
             )
 
         if changed:
+            if self.config.dns.blocklist_selection is not None:
+                self.config.dns.blocklist_selection_explicit = True
             self.config.dns.enabled_blocklists = enabled
             self.config_manager.save()
         return changed

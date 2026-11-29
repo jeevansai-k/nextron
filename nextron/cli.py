@@ -630,7 +630,7 @@ def dns_list() -> None:
     setup_logging("WARNING")
     config = ConfigManager().load()
     library = BlocklistLibrary()
-    files = library.discover(list(config.dns.enabled_blocklists) or None)
+    files = library.discover(config.dns.blocklist_selection)
     if not files:
         console.print(
             Text(
@@ -655,7 +655,7 @@ def dns_list() -> None:
         )
     console.print(table)
 
-    total = library.load(list(config.dns.enabled_blocklists) or None)
+    total = library.load(config.dns.blocklist_selection)
     console.print(
         Text(
             f"{total:,} domains blocked, {library.whitelist_count:,} whitelisted",
@@ -875,7 +875,7 @@ def dns_check(domain: str = typer.Argument(..., help="Domain to test.")) -> None
     setup_logging("WARNING")
     config = ConfigManager().load()
     library = BlocklistLibrary()
-    library.load(list(config.dns.enabled_blocklists) or None)
+    library.load(config.dns.blocklist_selection)
 
     if library.is_whitelisted(domain):
         _ok(f"{domain} is whitelisted (never blocked)")

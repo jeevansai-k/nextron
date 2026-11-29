@@ -83,7 +83,7 @@ class DNSShieldScreen(NextronScreen):
         runtime = self.app.runtime
         settings = runtime.config.dns
         library = runtime.dns.library
-        library.discover(list(settings.enabled_blocklists) or None)
+        library.discover(settings.blocklist_selection)
 
         table = self.query_one(DataTable)
         table.clear()

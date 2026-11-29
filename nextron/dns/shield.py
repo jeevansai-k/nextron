@@ -92,7 +92,7 @@ class DNSShield:
         self._ctx.activity("Starting DNS Shield")
 
         blocked = await asyncio.to_thread(
-            self.library.load, list(self.settings.enabled_blocklists) or None
+            self.library.load, self.settings.blocklist_selection
         )
         self.use_tor_dns(tor_dns_port)
 
@@ -195,7 +195,7 @@ class DNSShield:
     async def reload_lists(self) -> int:
         """Re-parse every enabled blocklist plus the whitelist."""
         blocked = await asyncio.to_thread(
-            self.library.load, list(self.settings.enabled_blocklists) or None
+            self.library.load, self.settings.blocklist_selection
         )
         self._resolver.clear_cache()
         self._ctx.state.update_dns(
@@ -232,20 +232,25 @@ class DNSShield:
         return entry.name
 
     async def set_blocklist_enabled(self, name: str, enabled: bool) -> None:
+        selected = self.settings.blocklist_selection
+        if selected is None:
+            selected = [entry.name for entry in self.library.discover()]
         self.library.set_enabled(name, enabled)
-        selected = list(self.settings.enabled_blocklists)
         if enabled and name not in selected:
             selected.append(name)
         elif not enabled and name in selected:
             selected.remove(name)
+        self.settings.blocklist_selection_explicit = True
         self.settings.enabled_blocklists = selected
         self._ctx.save_config()
         await self.reload_lists()
 
     async def remove_blocklist(self, name: str) -> None:
         self.library.remove(name)
-        selected = [n for n in self.settings.enabled_blocklists if n != name]
-        self.settings.enabled_blocklists = selected
+        selection = self.settings.blocklist_selection
+        if selection is not None:
+            self.settings.enabled_blocklists = [n for n in selection if n != name]
+            self.settings.blocklist_selection_explicit = True
         self._ctx.save_config()
         await self.reload_lists()
 

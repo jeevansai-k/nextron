@@ -649,7 +649,7 @@ async def test_dns_screen_offers_the_catalogue_and_download(app):
             app.screen.query_one("#dns-summary", Static).content, width=200
         )
         assert "Sources" in summary
-        assert "U to download" in summary
+        assert "U to download" in " ".join(summary.split())
 
         # U asks first: a download is network traffic the user must agree to.
         await pilot.press("u")

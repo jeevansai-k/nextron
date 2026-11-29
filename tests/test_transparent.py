@@ -90,15 +90,20 @@ def test_both_tables_are_emitted(ruleset):
 # -- when it is allowed to engage ------------------------------------------- #
 
 
-def test_it_refuses_while_tor_runs_as_the_current_user():
+def test_it_refuses_while_tor_runs_as_the_current_user(monkeypatch):
     """The whole point: you cannot exempt yourself from your own redirect."""
+    monkeypatch.setattr("nextron.core.process.which", lambda binary: binary)
+    monkeypatch.setattr("nextron.core.process.can_escalate", lambda: True)
+    monkeypatch.setattr("nextron.routing.transparent.tor_daemon_uid", lambda: (125, "tor"))
     usable, reason = TransparentRouter().available(daemon_is_ours=True)
     assert usable is False
     assert "sudo" in reason
 
 
 def test_it_accepts_a_daemon_under_another_account(monkeypatch):
+    monkeypatch.setattr("nextron.core.process.which", lambda binary: binary)
     monkeypatch.setattr("nextron.core.process.can_escalate", lambda: True)
+    monkeypatch.setattr("os.geteuid", lambda: 1000)
     usable, reason = TransparentRouter().available(
         daemon_is_ours=False, tor_uid=125
     )
@@ -106,6 +111,7 @@ def test_it_accepts_a_daemon_under_another_account(monkeypatch):
 
 
 def test_it_refuses_a_daemon_sharing_our_uid(monkeypatch):
+    monkeypatch.setattr("nextron.core.process.which", lambda binary: binary)
     monkeypatch.setattr("nextron.core.process.can_escalate", lambda: True)
     usable, reason = TransparentRouter().available(
         daemon_is_ours=False, tor_uid=os.geteuid()
@@ -189,7 +195,13 @@ def test_sudo_uses_the_invoking_users_configuration(monkeypatch):
     from nextron.storage import paths
 
     monkeypatch.delenv("NEXTRON_HOME", raising=False)
-    monkeypatch.setenv("SUDO_USER", os.environ.get("USER", "root"))
+    import pwd
+
+    monkeypatch.setenv("SUDO_USER", "nextron-test-user")
+    monkeypatch.setattr(
+        pwd, "getpwnam", lambda name: pwd.struct_passwd((name, "x", 1234, 1234,
+                                                           "", "/home/test-user", ""))
+    )
     with patch("os.geteuid", return_value=0):
         root = paths.config_root()
         owner = paths.invoking_user()
@@ -232,6 +244,7 @@ def test_an_attached_system_daemon_is_exemptable(bus, monkeypatch):
     daemon = TorDaemon(TorSettings(), bus)
     daemon._external = True
     monkeypatch.setattr("nextron.utils.net.listener_uid", lambda port, host="127.0.0.1": 125)
+    monkeypatch.setattr("nextron.core.process.which", lambda binary: binary)
     monkeypatch.setattr("os.geteuid", lambda: 0)
 
     assert daemon.runtime_uid == 125

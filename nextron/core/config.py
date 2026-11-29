@@ -182,11 +182,20 @@ class DNSSettings(_Base):
 
     #: Blocklist file names (relative to ``dns/``) that are currently enabled.
     enabled_blocklists: list[str] = Field(default_factory=list)
+    #: Distinguish an explicitly empty selection from the legacy default (all lists).
+    blocklist_selection_explicit: bool = False
 
     #: Rewrite ``/etc/resolv.conf`` so the whole system uses the Shield.
     manage_resolv_conf: bool = True
     cache_ttl: int = Field(default=300, ge=0, le=86400)
     block_ipv6_answers: bool = False
+
+    @property
+    def blocklist_selection(self) -> list[str] | None:
+        """Configured selection; None enables every discovered list."""
+        if self.enabled_blocklists or self.blocklist_selection_explicit:
+            return self.enabled_blocklists.copy()
+        return None
 
 
 class VerificationSettings(_Base):

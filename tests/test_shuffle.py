@@ -88,6 +88,24 @@ def test_peek_does_not_consume():
     assert engine.state.selections == 1
 
 
+@pytest.mark.parametrize("algorithm", [ShuffleAlgorithm.RANDOM, ShuffleAlgorithm.NO_REPEAT])
+def test_peek_preserves_random_sequence_and_state(algorithm):
+    pool = _pool()
+    engine = ShuffleEngine(algorithm, pool, rng=random.Random(7))
+    control = ShuffleEngine(algorithm, pool, rng=random.Random(7))
+    state = engine.state
+    current = None
+    # Include the end of a no-repeat cycle, when selecting reseeds the queue.
+    for _ in range(8):
+        preview = engine.peek(current)
+        assert engine.peek(current) == preview
+        assert engine.state is state
+        assert state.selections == control.state.selections
+        chosen = engine.next(current)
+        assert chosen == preview == control.next(current)
+        current = chosen.id
+
+
 def test_pool_can_shrink_without_breaking_the_cycle():
     pool = _pool()
     engine = ShuffleEngine(ShuffleAlgorithm.ROUND_ROBIN, pool)
